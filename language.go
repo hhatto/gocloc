@@ -286,6 +286,7 @@ var Exts = map[string]string{
 	"red":         "Red",
 	"rego":        "Rego",
 	"Rmd":         "RMarkdown",
+	"roc":         "Roc",
 	"rake":        "Ruby",
 	"rb":          "Ruby",
 	"resx":        "XML resource", // ref: https://docs.microsoft.com/en-us/dotnet/framework/resources/creating-resource-files-for-desktop-apps#ResxFiles
@@ -680,6 +681,7 @@ func NewDefinedLanguages() *DefinedLanguages {
 			"Racket":              NewLanguage("Racket", []string{";"}, [][]string{{"#|", "|#"}}),
 			"ReStructuredText":    NewLanguage("ReStructuredText", []string{}, [][]string{{"", ""}}),
 			"Ring":                NewLanguage("Ring", []string{"#", "//"}, [][]string{{"/*", "*/"}}),
+			"Roc":                 NewLanguage("Roc", []string{"#"}, [][]string{{"", ""}}),
 			"Ruby":                NewLanguage("Ruby", []string{"#"}, [][]string{{":=begin", ":=end"}}),
 			"Ruby HTML":           NewLanguage("Ruby HTML", []string{"<!--"}, [][]string{{"<!--", "-->"}}),
 			"Rust":                NewLanguage("Rust", []string{"//", "///", "//!"}, [][]string{{"/*", "*/"}}),
