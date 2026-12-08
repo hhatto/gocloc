@@ -7,6 +7,9 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 env:
   DOCKER_BASE_NAME: ghcr.io/${{ github.repository }}/gocloc
   DOCKER_HUB_BASE_NAME: hhatto/gocloc
@@ -17,6 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Unshallow
         run:  git fetch --prune --unshallow
       - name: Lint Dockerfile
@@ -30,15 +35,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set env
         run: |
           if [ "${{ github.event_name }}" = 'release' ]; then
-            export TAG_NAME="${{ github.event.release.tag_name }}"
+            export TAG_NAME="${GITHUB_EVENT_RELEASE_TAG_NAME}"
           else
             export TAG_NAME="latest"
           fi
           echo "PKG_TAG=${DOCKER_BASE_NAME}:${TAG_NAME}" >> $GITHUB_ENV
           echo "HUB_TAG=${DOCKER_HUB_BASE_NAME}:${TAG_NAME}" >> $GITHUB_ENV
+        env:
+          GITHUB_EVENT_RELEASE_TAG_NAME: ${{ github.event.release.tag_name }}
       - name: Build image
         run: |
           docker build . -t "${PKG_TAG}"
@@ -48,7 +57,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           DOCKER_HUB_TOKEN: ${{ secrets.DOCKER_HUB_TOKEN }}
         run: |
-          echo "${GITHUB_TOKEN}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          echo "${GITHUB_TOKEN}" | docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
           echo "${DOCKER_HUB_TOKEN}" | docker login -u hhatto --password-stdin
       - name: Push to GitHub Container Registry
         run: docker push "${PKG_TAG}"
