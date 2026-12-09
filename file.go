@@ -79,12 +79,11 @@ func AnalyzeReader(filename string, language *Language, file io.Reader, opts *Cl
 		Lang: language.Name,
 	}
 
-	isFirstLine := true
 	var inComments [][2]string
 	reader := bufio.NewReader(file)
 
 scannerloop:
-	for {
+	for isFirstLine := true; ; isFirstLine = false {
 		lineOrg, err := reader.ReadString('\n')
 		if err != nil && err != io.EOF {
 			fmt.Printf("ERROR - could not read file (-> skip): %v\n", err)
@@ -106,7 +105,6 @@ scannerloop:
 		// shebang line is 'code'
 		if isFirstLine && strings.HasPrefix(line, "#!") {
 			onCode(clocFile, opts, len(inComments) > 0, line, lineOrg)
-			isFirstLine = false
 			continue
 		}
 

@@ -393,6 +393,16 @@ class A:
 	}
 }
 
+func TestAnalyzeReaderShebangAfterFirstLine(t *testing.T) {
+	buf := bytes.NewBufferString("print('hello')\n#!/usr/bin/env python\n")
+	language := NewLanguage("Python", []string{"#"}, nil)
+	result := AnalyzeReader("test.py", language, buf, NewClocOptions())
+
+	if result.Code != 1 || result.Comments != 1 {
+		t.Errorf("got %d code lines and %d comment lines, want 1 of each", result.Code, result.Comments)
+	}
+}
+
 func TestAnalyzeReader_OnCallbacks(t *testing.T) {
 	buf := bytes.NewBuffer([]byte(`foo
 		"""bar
