@@ -14,6 +14,9 @@ type ClocOptions struct {
 	ReMatchDir     *regexp.Regexp
 	Fullpath       bool
 
+	// ExcludeGenerated skips Go files with a generated code header.
+	ExcludeGenerated bool
+
 	// OnCode is triggered for each line of code.
 	OnCode func(line string)
 	// OnBlack is triggered for each blank line.

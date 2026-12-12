@@ -50,6 +50,7 @@ type CmdOptions struct {
 	SortTag        string `long:"sort" default:"code" description:"sort based on a certain column" choice:"name" choice:"files" choice:"blank" choice:"comment" choice:"code"`
 	OutputType     string `long:"output-type" default:"default" description:"output type [values: default,markdown,cloc-xml,sloccount,json]"`
 	ExcludeExt     string `long:"exclude-ext" description:"exclude file name extensions (separated commas)"`
+	ExcludeGen     bool   `long:"exclude-generated" description:"exclude Go files marked as generated"`
 	IncludeLang    string `long:"include-lang" description:"include language name (separated commas)"`
 	Match          string `long:"match" description:"include file name (regex)"`
 	NotMatch       string `long:"not-match" description:"exclude file name (regex)"`
@@ -344,6 +345,7 @@ func main() {
 
 	clocOpts.Debug = opts.Debug
 	clocOpts.SkipDuplicated = opts.SkipDuplicated
+	clocOpts.ExcludeGenerated = opts.ExcludeGen
 	clocOpts.Fullpath = opts.Fullpath
 
 	processor := gocloc.NewProcessor(languages, clocOpts)
