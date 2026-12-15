@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"runtime/debug"
 	"strings"
 
 	"github.com/hhatto/gocloc"
@@ -274,6 +275,27 @@ func (o *outputBuilder) WriteResult() {
 	o.WriteFooter()
 }
 
+func versionString(version, commit string, info *debug.BuildInfo) string {
+	if version == "" {
+		version = "dev"
+		if info != nil && info.Main.Version != "" && info.Main.Version != "(devel)" {
+			version = info.Main.Version
+		}
+	}
+	if commit == "" && info != nil {
+		for _, setting := range info.Settings {
+			if setting.Key == "vcs.revision" {
+				commit = setting.Value
+				break
+			}
+		}
+	}
+	if commit == "" {
+		return version
+	}
+	return version + " (" + commit + ")"
+}
+
 func main() {
 	var opts CmdOptions
 	clocOpts := gocloc.NewClocOptions()
@@ -287,13 +309,17 @@ func main() {
 		return
 	}
 
-	// value for language result
-	languages := gocloc.NewDefinedLanguages()
-
 	if opts.ShowVersion {
-		fmt.Printf("%s (%s)\n", Version, GitCommit)
+		var info *debug.BuildInfo
+		if Version == "" || GitCommit == "" {
+			info, _ = debug.ReadBuildInfo()
+		}
+		fmt.Println(versionString(Version, GitCommit, info))
 		return
 	}
+
+	// value for language result
+	languages := gocloc.NewDefinedLanguages()
 
 	if opts.ShowLang {
 		fmt.Println(languages.GetFormattedString())

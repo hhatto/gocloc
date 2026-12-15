@@ -15,7 +15,7 @@ run-example:
 	GO111MODULE=on go run examples/files/main.go
 
 test:
-	GO111MODULE=on go test -v
+	GO111MODULE=on go test -v . ./cmd/gocloc
 
 test-cover:
-	GO111MODULE=on go test -v -coverprofile=coverage.out
+	GO111MODULE=on go test -v -coverprofile=coverage.out . ./cmd/gocloc
