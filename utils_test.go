@@ -2,6 +2,7 @@ package gocloc
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"testing"
 	"time"
@@ -51,6 +52,43 @@ func TestCheckDefaultIgnore(t *testing.T) {
 	fileInfo, _ = appFS.Stat("/test/one.go")
 	if checkDefaultIgnore("/test/one.go", fileInfo, false) {
 		t.Errorf("invalid logic: should not ignore this file")
+	}
+}
+
+func TestAnalyzeHiddenPaths(t *testing.T) {
+	root := t.TempDir()
+	workflow := filepath.Join(root, ".github", "workflows", "ci.yml")
+	pipeline := filepath.Join(root, ".gitlab-ci.yml")
+	metadata := filepath.Join(root, ".git", "hooks", "check.go")
+	for _, file := range []string{workflow, pipeline, metadata} {
+		if err := os.MkdirAll(filepath.Dir(file), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte("# "+filepath.Base(file)+"\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	analyze := func(dir string) map[string]*ClocFile {
+		t.Helper()
+		p := NewProcessor(NewDefinedLanguages(), NewClocOptions())
+		result, err := p.Analyze([]string{dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result.Files
+	}
+	files := analyze(root)
+	for _, file := range []string{workflow, pipeline} {
+		if files[file] == nil {
+			t.Errorf("missing file %s", file)
+		}
+	}
+	if files[metadata] != nil {
+		t.Errorf("included VCS metadata %s", metadata)
+	}
+	if analyze(filepath.Dir(metadata))[metadata] == nil {
+		t.Errorf("excluded explicit scan root inside .git")
 	}
 }
 

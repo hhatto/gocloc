@@ -74,12 +74,10 @@ func checkMD5Sum(path string, fileCache map[string]struct{}) (ignore bool) {
 }
 
 func isVCSDir(path string) bool {
-	if len(path) > 1 && path[0] == os.PathSeparator {
-		path = path[1:]
-	}
-	vcsDirs := []string{".bzr", ".cvs", ".hg", ".git", ".svn"}
-	for _, dir := range vcsDirs {
-		if strings.Contains(path, dir) {
+	// Match whole components: .github and .gitlab-ci.yml are not Git metadata.
+	for part := range strings.SplitSeq(filepath.ToSlash(path), "/") {
+		switch part {
+		case ".bzr", ".cvs", ".hg", ".git", ".svn":
 			return true
 		}
 	}
