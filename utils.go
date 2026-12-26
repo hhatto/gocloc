@@ -17,7 +17,8 @@ func InsertPipesInTheMiddle(input string) string {
 
 	for i := 0; i < len(words); i++ {
 		if i < len(spaces) {
-			middle := (len(spaces[i]) / 2) - 1
+			// A single separating space leaves no room for padding.
+			middle := max((len(spaces[i])/2)-1, 0)
 			output.WriteString(words[i] + strings.Repeat(" ", middle) + "|" + strings.Repeat(" ", middle))
 		} else {
 			output.WriteString(words[i] + " |")
