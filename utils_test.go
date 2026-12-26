@@ -144,3 +144,20 @@ func TestCheckOptionMatch(t *testing.T) {
 		}
 	})
 }
+
+func TestInsertPipesInTheMiddle(t *testing.T) {
+	for _, tt := range []struct {
+		input string
+		want  string
+	}{
+		{"File files", "File|files |"},
+		{"File    files", "File | files |"},
+		{"File files          blank", "File|files    |    blank |"},
+	} {
+		t.Run(tt.input, func(t *testing.T) {
+			if got := InsertPipesInTheMiddle(tt.input); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
