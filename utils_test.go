@@ -21,6 +21,41 @@ func TestContainsComment(t *testing.T) {
 	}
 }
 
+func TestStringLiteralLen(t *testing.T) {
+	golang := NewLanguage("Go", []string{"//"}, [][]string{{"/*", "*/"}})
+	python := NewLanguage("Python", []string{"#"}, [][]string{{"\"\"\"", "\"\"\""}})
+
+	tests := []struct {
+		language *Language
+		line     string
+		expected int
+	}{
+		{golang, `"/*" + a`, 4},
+		{golang, `"a\"/*" + a`, 7},
+		{golang, "`\\` + a", 3},
+		{golang, `'"' + a`, 3},
+		{golang, `'\'' + a`, 4},
+		{golang, `'*/*' + a`, 5},
+		{golang, `""`, 2},
+		{golang, `"not closed /*`, 0},
+		{golang, `"not closed \`, 0},
+		{golang, `"`, 0},
+		{golang, `a + "/*"`, 0},
+		{python, `""" doc """`, 0},
+		{python, `'"""' + a`, 5},
+	}
+	for _, tt := range tests {
+		if n := stringLiteralLen(tt.line, 0, tt.language); n != tt.expected {
+			t.Errorf("invalid length. line=%v, expected=%v, actual=%v", tt.line, tt.expected, n)
+		}
+	}
+
+	// an apostrophe is not a quote
+	if n := stringLiteralLen(`don't /* can't`, 3, golang); n != 0 {
+		t.Errorf("invalid length. actual=%v", n)
+	}
+}
+
 func TestCheckMD5SumIgnore(t *testing.T) {
 	fileCache := make(map[string]struct{})
 

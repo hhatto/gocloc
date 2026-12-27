@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 func InsertPipesInTheMiddle(input string) string {
@@ -47,6 +49,45 @@ func containsComment(line string, multiLines [][]string) bool {
 		}
 	}
 	return false
+}
+
+// stringLiteralLen returns the length of the string literal that starts at line[pos].
+// It returns 0 if there is none, or if the literal does not end on this line.
+func stringLiteralLen(line string, pos int, language *Language) int {
+	quote := line[pos]
+	if quote != '"' && quote != '\'' && quote != '`' {
+		return 0
+	}
+	for _, ml := range language.multiLines {
+		// for example the docstrings of Python
+		if ml[0] != "" && strings.HasPrefix(line[pos:], ml[0]) {
+			return 0
+		}
+	}
+
+	for i := pos + 1; i < len(line); i++ {
+		if line[i] == '\\' && quote != '`' {
+			i++ // escaped character
+			continue
+		}
+		if line[i] != quote {
+			continue
+		}
+		if quote == '\'' && !isSingleQuoted(line, pos, i) {
+			return 0
+		}
+		return i + 1 - pos
+	}
+	return 0
+}
+
+// isSingleQuoted tells a literal like '/*' from an apostrophe, as in don't, or a digit separator.
+func isSingleQuoted(line string, begin, end int) bool {
+	if utf8.RuneCountInString(line[begin+1:end]) <= 1 || line[begin+1] == '\\' {
+		return true
+	}
+	prev, _ := utf8.DecodeLastRuneInString(line[:begin])
+	return !unicode.IsLetter(prev) && !unicode.IsDigit(prev)
 }
 
 func nextRune(s string) rune {

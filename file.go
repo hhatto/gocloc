@@ -161,6 +161,17 @@ scannerloop:
 		}
 		codeFlags := make([]bool, len(language.multiLines))
 		for pos := 0; pos < lenLine; {
+			// a comment marker inside a string literal does not start a comment
+			if len(inComments) == 0 {
+				if n := stringLiteralLen(line, pos, language); n > 0 {
+					for idx := range codeFlags {
+						codeFlags[idx] = true
+					}
+					pos += n
+					continue
+				}
+			}
+
 			for idx, ml := range language.multiLines {
 				begin, end := ml[0], ml[1]
 				lenBegin := len(begin)

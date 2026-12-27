@@ -145,7 +145,6 @@ func main() {
 }
 
 func TestAnalyzeFile4GoWithOnelineBlockComment(t *testing.T) {
-	t.SkipNow()
 	tmpfile := filepath.Join(t.TempDir(), "tmp.go")
 
 	if err := os.WriteFile(tmpfile, []byte(`package main
@@ -168,13 +167,47 @@ func main() {
 	if clocFile.Blanks != 1 {
 		t.Errorf("invalid logic. blanks=%v", clocFile.Blanks)
 	}
-	if clocFile.Comments != 1 { // cloc->3, tokei->1, gocloc->4
+	if clocFile.Comments != 1 { // cloc->3, tokei->1
 		t.Errorf("invalid logic. comments=%v", clocFile.Comments)
 	}
 	if clocFile.Code != 6 {
 		t.Errorf("invalid logic. code=%v", clocFile.Code)
 	}
 	if clocFile.Lang != "Go" {
+		t.Errorf("invalid logic. lang=%v", clocFile.Lang)
+	}
+}
+
+func TestAnalyzeFile4JavaScriptWithCommentInString(t *testing.T) {
+	tmpfile := filepath.Join(t.TempDir(), "tmp.js")
+
+	if err := os.WriteFile(tmpfile, []byte(`const headers = { Accept: '*/*' };
+const files = ["src/**/*.js", 'it\'s/*'];
+const all = `+"`${dir}/*`"+`;
+const n = 1; /* don't stop
+at the "quotes" */
+const quote = '"'; /* first
+second */
+run(files);
+`),
+		0o600); err != nil {
+		t.Fatalf("os.WriteFile() error. err=[%v]", err)
+	}
+
+	language := NewLanguage("JavaScript", []string{"//"}, [][]string{{"/*", "*/"}})
+	clocOpts := NewClocOptions()
+	clocFile := AnalyzeFile(tmpfile, language, clocOpts)
+
+	if clocFile.Blanks != 0 {
+		t.Errorf("invalid logic. blanks=%v", clocFile.Blanks)
+	}
+	if clocFile.Comments != 2 {
+		t.Errorf("invalid logic. comments=%v", clocFile.Comments)
+	}
+	if clocFile.Code != 6 {
+		t.Errorf("invalid logic. code=%v", clocFile.Code)
+	}
+	if clocFile.Lang != "JavaScript" {
 		t.Errorf("invalid logic. lang=%v", clocFile.Lang)
 	}
 }
