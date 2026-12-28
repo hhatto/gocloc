@@ -194,7 +194,7 @@ run(files);
 		t.Fatalf("os.WriteFile() error. err=[%v]", err)
 	}
 
-	language := NewLanguage("JavaScript", []string{"//"}, [][]string{{"/*", "*/"}})
+	language := NewDefinedLanguages().Langs["JavaScript"]
 	clocOpts := NewClocOptions()
 	clocFile := AnalyzeFile(tmpfile, language, clocOpts)
 
@@ -209,6 +209,70 @@ run(files);
 	}
 	if clocFile.Lang != "JavaScript" {
 		t.Errorf("invalid logic. lang=%v", clocFile.Lang)
+	}
+}
+
+func TestAnalyzeWithCommentInString(t *testing.T) {
+	files := map[string]string{
+		"tmp.js": "const a = '*/*';\nconst b = `/*`;\n",
+		"tmp.go": "var a = `/*\\`\nvar b = \"/*\"\n",
+		"tmp.cs": "var a = @\"/*\\\";\nvar b = 1;\n",
+	}
+	dir := t.TempDir()
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatalf("os.WriteFile() error. err=[%v]", err)
+		}
+	}
+
+	result, err := NewProcessor(NewDefinedLanguages(), NewClocOptions()).Analyze([]string{dir})
+	if err != nil {
+		t.Fatalf("Analyze() error. err=[%v]", err)
+	}
+	if len(result.Files) != len(files) {
+		t.Errorf("invalid logic. files=%v", len(result.Files))
+	}
+	for name, file := range result.Files {
+		if file.Code != 2 || file.Comments != 0 {
+			t.Errorf("invalid logic. name=%v, code=%v, comments=%v", name, file.Code, file.Comments)
+		}
+	}
+}
+
+func TestAnalyzeFileWithCommentAfterQuote(t *testing.T) {
+	// a comment starts in the first line, although there are quotes before and after its marker
+	tests := []struct {
+		language string
+		line     string
+		end      string
+	}{
+		{"Rust", `fn f(x: &'a str) { /* the caller's buffer`, "*/"},
+		{"OCaml", `let f (x : 'a) = x (* the 'a type`, "*)"},
+		{"Scheme", `(foo 'a) #| the 'b symbol`, "|#"},
+		{"Verilog", "assign a = `FOO; /* see `BAR", "*/"},
+		{"C", `int n = 1'000; /* 1'000 items`, "*/"},
+		{"C#", `var p = @"C:\"; /* say "hi"`, "*/"},
+		{"SQL", `SELECT a LIKE b ESCAPE '\' /* it's`, "*/"},
+		{"HTML", `<p>5" <!-- 6" wide`, "-->"},
+	}
+	languages := NewDefinedLanguages()
+	for _, tt := range tests {
+		t.Run(tt.language, func(t *testing.T) {
+			tmpfile := filepath.Join(t.TempDir(), "tmp")
+			content := tt.line + "\ncomment\ncomment\nend " + tt.end + "\ncode\n"
+			if err := os.WriteFile(tmpfile, []byte(content), 0o600); err != nil {
+				t.Fatalf("os.WriteFile() error. err=[%v]", err)
+			}
+
+			clocFile := AnalyzeFile(tmpfile, languages.Langs[tt.language], NewClocOptions())
+
+			if clocFile.Comments != 3 {
+				t.Errorf("invalid logic. comments=%v", clocFile.Comments)
+			}
+			if clocFile.Code != 2 {
+				t.Errorf("invalid logic. code=%v", clocFile.Code)
+			}
+		})
 	}
 }
 
