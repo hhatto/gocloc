@@ -21,6 +21,86 @@ func TestContainsComment(t *testing.T) {
 	}
 }
 
+func TestStringLiteralLen(t *testing.T) {
+	tests := []struct {
+		language string
+		line     string
+		expected int
+	}{
+		{"Go", `"/*" + a`, 4},
+		{"Go", `"a\"/*" + a`, 7},
+		{"Go", "`\\` + a", 3},
+		{"Go", `'"' + a`, 3},
+		{"Go", `'\'' + a`, 4},
+		{"Go", `'\u002a' + a`, 8},
+		{"Go", `'世' + a`, 5},
+		{"Go", `""`, 2},
+		{"Go", `"not closed /*`, 0},
+		{"Go", `"not closed \`, 0},
+		{"Go", `"`, 0},
+		{"Go", `'`, 0},
+		{"Go", `'\`, 0},
+		{"Go", `a + "/*"`, 0},
+		{"JavaScript", `'*/*' + a`, 5},
+		{"JavaScript", "`\\`/*` + a", 6},
+		{"Python", `""" doc """`, 0},
+		{"Python", `'"""' + a`, 5},
+		{"Rust", `'a str) { /* the caller's`, 0},
+		{"OCaml", `'a) = x (* the 'a type`, 0},
+		{"Verilog", "`FOO; /* see `BAR", 0},
+		{"SQL", `'\' /* it's`, 3},
+		{"SQL", `'it''s /*' a`, 10},
+		{"HTML", `"<!-- a -->"`, 0},
+		{"Markdown", "`<!--` a", 6},
+	}
+	languages := NewDefinedLanguages()
+	for _, tt := range tests {
+		literals := stringScanner{line: tt.line, language: languages.Langs[tt.language]}
+		if n := literals.literalLen(0); n != tt.expected {
+			t.Errorf("invalid length. lang=%v, line=%v, expected=%v, actual=%v", tt.language, tt.line, tt.expected, n)
+		}
+	}
+}
+
+func TestStringLiteralLenInLine(t *testing.T) {
+	tests := []struct {
+		language string
+		line     string
+		pos      int
+		expected int
+	}{
+		{"C#", `@"C:\"; /* say "hi"`, 1, 5},
+		{"C#", `$@"C:\"; /* say "hi"`, 2, 5},
+		{"C#", `@$"C:\"; /* say "hi"`, 2, 5},
+		{"C#", `@"a ""/*""" + b`, 1, 10},
+		{"Rust", `r"C:\"; /* say "hi"`, 1, 5},
+		{"Rust", `r#"C:\"#; /* say "hi"`, 2, 5},
+		{"JavaScript", `don't /* can't`, 3, 0}, // an apostrophe is not a quote
+	}
+	languages := NewDefinedLanguages()
+	for _, tt := range tests {
+		literals := stringScanner{line: tt.line, language: languages.Langs[tt.language]}
+		if n := literals.literalLen(tt.pos); n != tt.expected {
+			t.Errorf("invalid length. lang=%v, line=%v, expected=%v, actual=%v", tt.language, tt.line, tt.expected, n)
+		}
+	}
+}
+
+func TestStringLiteralLenNotClosed(t *testing.T) {
+	language := NewDefinedLanguages().Langs["Go"]
+	literals := stringScanner{line: `"a \" /*`, language: language}
+	if n := literals.literalLen(0); n != 0 {
+		t.Errorf("invalid length. actual=%v", n)
+	}
+	// the rest of the line must not be scanned again for each quote
+	if literals.unclosed != `"` {
+		t.Errorf("invalid unclosed quotes. actual=%v", literals.unclosed)
+	}
+	if n := literals.literalLen(4); n != 0 {
+		t.Errorf("invalid length. actual=%v", n)
+	}
+}
+
 func TestCheckMD5SumIgnore(t *testing.T) {
 	fileCache := make(map[string]struct{})
 

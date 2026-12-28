@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 func InsertPipesInTheMiddle(input string) string {
@@ -47,6 +49,94 @@ func containsComment(line string, multiLines [][]string) bool {
 		}
 	}
 	return false
+}
+
+// stringScanner finds the string literals of one line.
+type stringScanner struct {
+	line     string
+	language *Language
+	unclosed string // quotes that have no closing match in the rest of the line
+}
+
+// literalLen returns the length of the string literal that starts at line[pos].
+// It returns 0 if there is none, or if the literal does not end on this line.
+func (s *stringScanner) literalLen(pos int) int {
+	quote := s.line[pos]
+	if quote != '"' && quote != '\'' && quote != '`' {
+		return 0
+	}
+	for _, ml := range s.language.multiLines {
+		// for example the docstrings of Python
+		if ml[0] != "" && strings.HasPrefix(s.line[pos:], ml[0]) {
+			return 0
+		}
+	}
+
+	isRaw := strings.IndexByte(s.language.rawQuotes, quote) >= 0
+	if !isRaw && strings.IndexByte(s.language.quotes, quote) < 0 {
+		if quote == '\'' {
+			return charLiteralLen(s.line[pos:])
+		}
+		return 0
+	}
+	if strings.IndexByte(s.unclosed, quote) >= 0 {
+		return 0
+	}
+	for _, prefix := range s.language.rawPrefixes {
+		isRaw = isRaw || strings.HasSuffix(s.line[:pos], prefix)
+	}
+
+	for i := pos + 1; i < len(s.line); i++ {
+		if s.line[i] == '\\' && !isRaw {
+			i++ // escaped character
+			continue
+		}
+		if s.line[i] != quote {
+			continue
+		}
+		if isRaw && i+1 < len(s.line) && s.line[i+1] == quote {
+			i++ // a doubled quote stands for the quote itself
+			continue
+		}
+		if quote == '\'' && !isSingleQuoted(s.line, pos, i) {
+			return 0
+		}
+		return i + 1 - pos
+	}
+	s.unclosed += string(quote)
+	return 0
+}
+
+// charLiteralLen returns the length of the literal of a single character at the start of s,
+// like '"' or '\\”. It returns 0 for other uses of "'", like the lifetime 'a in Rust.
+func charLiteralLen(s string) int {
+	_, size := utf8.DecodeRuneInString(s[1:])
+	end := 1 + size
+	if strings.HasPrefix(s, `'\`) {
+		_, size = utf8.DecodeRuneInString(s[2:])
+		end = 2 + size
+		// the digits of an escape like '\x41' or '\u{1F600}'
+		for end < len(s) && (s[end] == '{' || s[end] == '}' || isAlnum(s[end])) {
+			end++
+		}
+	}
+	if end < len(s) && s[end] == '\'' {
+		return end + 1
+	}
+	return 0
+}
+
+func isAlnum(c byte) bool {
+	return '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
+}
+
+// isSingleQuoted tells a literal like '/*' from an apostrophe, as in don't.
+func isSingleQuoted(line string, begin, end int) bool {
+	if utf8.RuneCountInString(line[begin+1:end]) <= 1 || line[begin+1] == '\\' {
+		return true
+	}
+	prev, _ := utf8.DecodeLastRuneInString(line[:begin])
+	return !unicode.IsLetter(prev) && !unicode.IsDigit(prev)
 }
 
 func nextRune(s string) rune {
@@ -178,6 +268,9 @@ func getAllFiles(paths []string, languages *DefinedLanguages, opts *ClocOptions)
 						if len(languages.Langs[targetExt].regexLineComments) > 0 {
 							definedLang.regexLineComments = languages.Langs[targetExt].regexLineComments
 						}
+						definedLang.quotes = languages.Langs[targetExt].quotes
+						definedLang.rawQuotes = languages.Langs[targetExt].rawQuotes
+						definedLang.rawPrefixes = languages.Langs[targetExt].rawPrefixes
 						result[targetExt] = definedLang
 					}
 					result[targetExt].Files = append(result[targetExt].Files, path)
