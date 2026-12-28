@@ -311,6 +311,98 @@ func TestAnalyzeFileWithAdjacentCommentMarkers(t *testing.T) {
 	}
 }
 
+func TestAnalyzeWithCommentMarkers(t *testing.T) {
+	// each file has 3 lines of comments and 2 lines of code
+	files := map[string]string{
+		"tmp.clj": "; a\n;; b\n#_(c)\n#(d)\n(e) ; f\n",
+		"tmp.fs":  "module A\n/// a\n// b\n(* c *)\nlet d = 1 // e\n",
+		"tmp.jl":  "#= a\nb =#\n# c\nd = 1\ne = 2 #= f =#\n",
+		"tmp.pas": "{ a }\n(* b\nc *)\nd(1); { e }\nf('{');\n",
+		"tmp.pl":  "=head1 a\n\nb\n\n=cut\n\n$c = 1;\n$d = 2;\n",
+		"tmp.rb":  "=begin\na = 1\n=end\nb = 1\nc = 2\n",
+	}
+	dir := t.TempDir()
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatalf("os.WriteFile() error. err=[%v]", err)
+		}
+	}
+
+	result, err := NewProcessor(NewDefinedLanguages(), NewClocOptions()).Analyze([]string{dir})
+	if err != nil {
+		t.Fatalf("Analyze() error. err=[%v]", err)
+	}
+	if len(result.Files) != len(files) {
+		t.Errorf("invalid logic. files=%v", len(result.Files))
+	}
+	for name, file := range result.Files {
+		if file.Code != 2 || file.Comments != 3 {
+			t.Errorf("invalid logic. name=%v, code=%v, comments=%v", name, file.Code, file.Comments)
+		}
+	}
+}
+
+func TestAnalyzeReaderWithBlockLines(t *testing.T) {
+	tests := []struct {
+		name     string
+		language string
+		content  string
+		code     int32
+		comments int32
+	}{
+		{"commands in a block", "Perl", "=over\n=item a\nb\n=back\n=cut\ncode\n", 1, 5},
+		{"two blocks", "Perl", "=pod\na\n=cut\ncode\n=head1 b\n=cut\ncode\n", 2, 5},
+		{"end with a suffix", "Perl", "=pod\n=cutter\n=cut a\ncode\n", 1, 3},
+		{"block without an end", "Perl", "code\n__END__\n=head1 a\nb\n", 2, 2},
+		{"no line start", "Perl", "$a\n =b();\n$c =head1();\n== 1;\n", 4, 0},
+		{"CRLF", "Perl", "=pod\r\na\r\n=cut\r\ncode\r\n", 1, 3},
+		{"text after the marker", "Ruby", "=begin a\nb\n=end c\ncode\n", 1, 3},
+		{"longer word", "Ruby", "=begin\n=ending\n=end\ncode\n", 1, 3},
+		{"no line start", "Ruby", "a\n  =begin_b\n=end_c\n", 3, 0},
+	}
+	languages := NewDefinedLanguages()
+	for _, tt := range tests {
+		t.Run(tt.language+" "+tt.name, func(t *testing.T) {
+			clocFile := AnalyzeReader("tmp", languages.Langs[tt.language], strings.NewReader(tt.content), NewClocOptions())
+
+			if clocFile.Code != tt.code {
+				t.Errorf("invalid logic. code=%v", clocFile.Code)
+			}
+			if clocFile.Comments != tt.comments {
+				t.Errorf("invalid logic. comments=%v", clocFile.Comments)
+			}
+		})
+	}
+}
+
+func TestAnalyzeReaderWithNestedMarkers(t *testing.T) {
+	tests := []struct {
+		language string
+		content  string
+		code     int32
+		comments int32
+	}{
+		{"Pascal", "{ a { b }\ncode\n", 1, 1},
+		{"Pascal", "(* { *)\ncode\n{ (* }\ncode\n", 2, 2},
+		{"Pascal", "(*{$ifdef a}\n(**)\ncode\n", 1, 2},
+		{"Julia", "#= a #= b =#\nc =#\ncode\n", 1, 2},
+		{"F#", "(* a (* b *)\nc *)\ncode\n", 1, 2},
+	}
+	languages := NewDefinedLanguages()
+	for _, tt := range tests {
+		t.Run(tt.language+" "+tt.content, func(t *testing.T) {
+			clocFile := AnalyzeReader("tmp", languages.Langs[tt.language], strings.NewReader(tt.content), NewClocOptions())
+
+			if clocFile.Code != tt.code {
+				t.Errorf("invalid logic. code=%v", clocFile.Code)
+			}
+			if clocFile.Comments != tt.comments {
+				t.Errorf("invalid logic. comments=%v", clocFile.Comments)
+			}
+		})
+	}
+}
+
 func TestAnalyzeFile4GoWithCommentInnerBlockComment(t *testing.T) {
 	tmpfile := filepath.Join(t.TempDir(), "tmp.go")
 
