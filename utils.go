@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -55,7 +56,7 @@ func containsComment(line string, multiLines [][]string) bool {
 type stringScanner struct {
 	line     string
 	language *Language
-	unclosed string // quotes that have no closing match in the rest of the line
+	unclosed []string // closing delimiters that are not in the rest of the line
 }
 
 // literalLen returns the length of the string literal that starts at line[pos].
@@ -79,11 +80,18 @@ func (s *stringScanner) literalLen(pos int) int {
 		}
 		return 0
 	}
-	if strings.IndexByte(s.unclosed, quote) >= 0 {
-		return 0
-	}
+	end := s.line[pos : pos+1]
 	for _, prefix := range s.language.rawPrefixes {
-		isRaw = isRaw || strings.HasSuffix(s.line[:pos], prefix)
+		if strings.HasSuffix(s.line[:pos], prefix) {
+			isRaw = true
+			// r#"..."# in Rust ends with as many "#" as it starts with
+			if n := strings.Count(prefix, "#"); n > 0 {
+				end += strings.Repeat("#", n)
+			}
+		}
+	}
+	if slices.Contains(s.unclosed, end) {
+		return 0
 	}
 
 	for i := pos + 1; i < len(s.line); i++ {
@@ -91,24 +99,24 @@ func (s *stringScanner) literalLen(pos int) int {
 			i++ // escaped character
 			continue
 		}
-		if s.line[i] != quote {
+		if !strings.HasPrefix(s.line[i:], end) {
 			continue
 		}
-		if isRaw && i+1 < len(s.line) && s.line[i+1] == quote {
+		if isRaw && len(end) == 1 && i+1 < len(s.line) && s.line[i+1] == quote {
 			i++ // a doubled quote stands for the quote itself
 			continue
 		}
 		if quote == '\'' && !isSingleQuoted(s.line, pos, i) {
 			return 0
 		}
-		return i + 1 - pos
+		return i + len(end) - pos
 	}
-	s.unclosed += string(quote)
+	s.unclosed = append(s.unclosed, end)
 	return 0
 }
 
 // charLiteralLen returns the length of the literal of a single character at the start of s,
-// like '"' or '\\”. It returns 0 for other uses of "'", like the lifetime 'a in Rust.
+// like '"' or '\n'. It returns 0 for other uses of "'", like the lifetime 'a in Rust.
 func charLiteralLen(s string) int {
 	_, size := utf8.DecodeRuneInString(s[1:])
 	end := 1 + size

@@ -3,6 +3,7 @@ package gocloc
 import (
 	"os"
 	"regexp"
+	"slices"
 	"testing"
 	"time"
 
@@ -74,7 +75,10 @@ func TestStringLiteralLenInLine(t *testing.T) {
 		{"C#", `@$"C:\"; /* say "hi"`, 2, 5},
 		{"C#", `@"a ""/*""" + b`, 1, 10},
 		{"Rust", `r"C:\"; /* say "hi"`, 1, 5},
-		{"Rust", `r#"C:\"#; /* say "hi"`, 2, 5},
+		{"Rust", `r#"C:\"#; /* say "hi"`, 2, 6},
+		{"Rust", `r#"say "/*" x"# + b`, 2, 13},
+		{"Rust", `r##"a "# /*"## + b`, 3, 11},
+		{"Rust", `r#"not closed "/*"`, 2, 0},
 		{"JavaScript", `don't /* can't`, 3, 0}, // an apostrophe is not a quote
 	}
 	languages := NewDefinedLanguages()
@@ -93,7 +97,7 @@ func TestStringLiteralLenNotClosed(t *testing.T) {
 		t.Errorf("invalid length. actual=%v", n)
 	}
 	// the rest of the line must not be scanned again for each quote
-	if literals.unclosed != `"` {
+	if !slices.Equal(literals.unclosed, []string{`"`}) {
 		t.Errorf("invalid unclosed quotes. actual=%v", literals.unclosed)
 	}
 	if n := literals.literalLen(4); n != 0 {

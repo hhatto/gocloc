@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -271,6 +272,40 @@ func TestAnalyzeFileWithCommentAfterQuote(t *testing.T) {
 			}
 			if clocFile.Code != 2 {
 				t.Errorf("invalid logic. code=%v", clocFile.Code)
+			}
+		})
+	}
+}
+
+func TestAnalyzeFileWithAdjacentCommentMarkers(t *testing.T) {
+	tests := []struct {
+		name     string
+		language string
+		content  string
+		code     int32
+		comments int32
+	}{
+		{"empty comment", "JavaScript", "/**/\ncode\ncode\n", 2, 1},
+		{"empty docstring", "Python", "\"\"\"\"\"\"\ncode\n", 1, 1},
+		{"string after comment", "JavaScript", "f(/* a */\"/*\");\ncode\ncode\n", 3, 0},
+		{"comment after comment", "JavaScript", "/* a *//* b\ncomment\nend */\ncode\n", 1, 3},
+		{"code after comment", "JavaScript", "/* a */}\n", 1, 0},
+		{"begin overlaps end in C", "C", "/*/*/\ncode\ncode\n", 2, 1},
+		{"begin overlaps end in CSS", "CSS", "/*/*/ a{b:c} /* */\ncode\ncode\n", 3, 0},
+		{"begin after begin", "Lua", "--[[--[[ a ]]\ncode\ncode\n", 2, 1},
+		{"end is another begin", "Q", "\\\ncomment\n/\ncode\n", 1, 3},
+		{"raw string", "Rust", "let a = r#\"say \"/*\" x\"#;\ncode\n", 2, 0},
+	}
+	languages := NewDefinedLanguages()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clocFile := AnalyzeReader("tmp", languages.Langs[tt.language], strings.NewReader(tt.content), NewClocOptions())
+
+			if clocFile.Code != tt.code {
+				t.Errorf("invalid logic. code=%v", clocFile.Code)
+			}
+			if clocFile.Comments != tt.comments {
+				t.Errorf("invalid logic. comments=%v", clocFile.Comments)
 			}
 		})
 	}

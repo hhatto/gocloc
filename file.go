@@ -159,48 +159,40 @@ scannerloop:
 			onCode(clocFile, opts, len(inComments) > 0, line, lineOrg)
 			continue
 		}
-		codeFlags := make([]bool, len(language.multiLines))
+		isCode := false
 		literals := stringScanner{line: line, language: language}
+	posloop:
 		for pos := 0; pos < lenLine; {
-			// a comment marker inside a string literal does not start a comment
-			if len(inComments) == 0 {
-				if n := literals.literalLen(pos); n > 0 {
-					for idx := range codeFlags {
-						codeFlags[idx] = true
-					}
-					pos += n
+			if n := len(inComments); n > 0 {
+				// the end comes first, it can also be the begin of another comment, like in Q
+				if end := inComments[n-1][1]; strings.HasPrefix(line[pos:], end) {
+					inComments = inComments[:n-1]
+					pos += len(end)
 					continue
+				}
+			} else if n := literals.literalLen(pos); n > 0 {
+				// a comment marker inside a string literal does not start a comment
+				isCode = true
+				pos += n
+				continue
+			}
+
+			for _, ml := range language.multiLines {
+				begin, end := ml[0], ml[1]
+				if begin != "" && strings.HasPrefix(line[pos:], begin) && (begin != end || len(inComments) == 0) {
+					inComments = append(inComments, [2]string{begin, end})
+					pos += len(begin)
+					if !strings.HasPrefix(line[pos:], end) {
+						pos++ // "/*/*/" is one comment, not a nested one
+					}
+					continue posloop
 				}
 			}
 
-			for idx, ml := range language.multiLines {
-				begin, end := ml[0], ml[1]
-				lenBegin := len(begin)
-
-				if pos+lenBegin <= lenLine && strings.HasPrefix(line[pos:], begin) && (begin != end || len(inComments) == 0) {
-					pos += lenBegin
-					inComments = append(inComments, [2]string{begin, end})
-					continue
-				}
-
-				if n := len(inComments); n > 0 {
-					last := inComments[n-1]
-					if pos+len(last[1]) <= lenLine && strings.HasPrefix(line[pos:], last[1]) {
-						inComments = inComments[:n-1]
-						pos += len(last[1])
-					}
-				} else if pos < lenLine && !unicode.IsSpace(nextRune(line[pos:])) {
-					codeFlags[idx] = true
-				}
+			if len(inComments) == 0 && !unicode.IsSpace(nextRune(line[pos:])) {
+				isCode = true
 			}
 			pos++
-		}
-
-		isCode := true
-		for _, b := range codeFlags {
-			if !b {
-				isCode = false
-			}
 		}
 
 		if isCode {

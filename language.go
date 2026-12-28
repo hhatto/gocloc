@@ -704,7 +704,7 @@ func NewDefinedLanguages() *DefinedLanguages {
 			"Roc":                 NewLanguage("Roc", []string{"#"}, [][]string{{"", ""}}),
 			"Ruby":                NewLanguage("Ruby", []string{"#"}, [][]string{{":=begin", ":=end"}}).WithQuotes(`"'`, ""),
 			"Ruby HTML":           NewLanguage("Ruby HTML", []string{"<!--"}, [][]string{{"<!--", "-->"}}).WithQuotes("", ""),
-			"Rust":                NewLanguage("Rust", []string{"//", "///", "//!"}, [][]string{{"/*", "*/"}}).WithRawPrefixes("r", "r#"),
+			"Rust":                NewLanguage("Rust", []string{"//", "///", "//!"}, [][]string{{"/*", "*/"}}).WithRawPrefixes("r", "r#", "r##"),
 			"Scala":               NewLanguage("Scala", []string{"//"}, [][]string{{"/*", "*/"}}),
 			"Sass":                NewLanguage("Sass", []string{"//"}, [][]string{{"/*", "*/"}}).WithQuotes(`"'`, ""),
 			"Scheme":              NewLanguage("Scheme", []string{";"}, [][]string{{"#|", "|#"}}),
