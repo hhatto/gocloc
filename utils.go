@@ -80,12 +80,14 @@ func (s *stringScanner) literalLen(pos int) int {
 		}
 		return 0
 	}
-	end := string(quote)
+	end := s.line[pos : pos+1]
 	for _, prefix := range s.language.rawPrefixes {
 		if strings.HasSuffix(s.line[:pos], prefix) {
 			isRaw = true
 			// r#"..."# in Rust ends with as many "#" as it starts with
-			end = string(quote) + strings.Repeat("#", strings.Count(prefix, "#"))
+			if n := strings.Count(prefix, "#"); n > 0 {
+				end += strings.Repeat("#", n)
+			}
 		}
 	}
 	if slices.Contains(s.unclosed, end) {

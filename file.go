@@ -182,6 +182,9 @@ scannerloop:
 				if begin != "" && strings.HasPrefix(line[pos:], begin) && (begin != end || len(inComments) == 0) {
 					inComments = append(inComments, [2]string{begin, end})
 					pos += len(begin)
+					if !strings.HasPrefix(line[pos:], end) {
+						pos++ // "/*/*/" is one comment, not a nested one
+					}
 					continue posloop
 				}
 			}

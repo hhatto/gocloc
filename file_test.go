@@ -290,6 +290,9 @@ func TestAnalyzeFileWithAdjacentCommentMarkers(t *testing.T) {
 		{"string after comment", "JavaScript", "f(/* a */\"/*\");\ncode\ncode\n", 3, 0},
 		{"comment after comment", "JavaScript", "/* a *//* b\ncomment\nend */\ncode\n", 1, 3},
 		{"code after comment", "JavaScript", "/* a */}\n", 1, 0},
+		{"begin overlaps end in C", "C", "/*/*/\ncode\ncode\n", 2, 1},
+		{"begin overlaps end in CSS", "CSS", "/*/*/ a{b:c} /* */\ncode\ncode\n", 3, 0},
+		{"begin after begin", "Lua", "--[[--[[ a ]]\ncode\ncode\n", 2, 1},
 		{"end is another begin", "Q", "\\\ncomment\n/\ncode\n", 1, 3},
 		{"raw string", "Rust", "let a = r#\"say \"/*\" x\"#;\ncode\n", 2, 0},
 	}
