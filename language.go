@@ -28,7 +28,10 @@ type Language struct {
 	Name              string
 	lineComments      []string
 	regexLineComments []*regexp.Regexp
+	blockBegin        *regexp.Regexp // first line of a comment that consists of whole lines
+	blockEnd          *regexp.Regexp // last line of such a comment
 	multiLines        [][]string
+	isFlat            bool     // a begin marker inside a comment does not start a nested one
 	quotes            string   // delimiters of strings where a backslash escapes the next character
 	rawQuotes         string   // delimiters of strings where a backslash is an ordinary character
 	rawPrefixes       []string // prefixes that turn a string with one of quotes into a raw string
@@ -508,6 +511,21 @@ func (l *Language) WithRegexLineComments(regexLineComments []string) *Language {
 	return l
 }
 
+// WithBlockLines sets the patterns of the first and the last line of comments that consist of
+// whole lines, like "=pod" and "=cut" in Perl. The lines are matched with their indentation.
+func (l *Language) WithBlockLines(begin, end string) *Language {
+	l.blockBegin = regexp.MustCompile(begin)
+	l.blockEnd = regexp.MustCompile(end)
+	return l
+}
+
+// WithoutNesting is for languages where a comment ends at the first end marker, even if there is
+// another begin marker in the comment.
+func (l *Language) WithoutNesting() *Language {
+	l.isFlat = true
+	return l
+}
+
 func lang2exts(lang string) (exts string) {
 	var es []string
 	for ext, l := range Exts {
@@ -582,7 +600,7 @@ func NewDefinedLanguages() *DefinedLanguages {
 			"C#":                  NewLanguage("C#", []string{"//"}, [][]string{{"/*", "*/"}}).WithRawPrefixes("@", "@$"),
 			"Chapel":              NewLanguage("Chapel", []string{"//"}, [][]string{{"/*", "*/"}}),
 			"Circom":              NewLanguage("Circom", []string{"//"}, [][]string{{"/*", "*/"}}),
-			"Clojure":             NewLanguage("Clojure", []string{"#", "#_"}, [][]string{{"", ""}}),
+			"Clojure":             NewLanguage("Clojure", []string{";", "#_"}, [][]string{{"", ""}}),
 			"COBOL":               NewLanguage("COBOL", []string{"*", "/"}, [][]string{{"", ""}}),
 			"CoffeeScript":        NewLanguage("CoffeeScript", []string{"#"}, [][]string{{"###", "###"}}).WithQuotes(`"'`, ""),
 			"Coq":                 NewLanguage("Coq", []string{"(*"}, [][]string{{"(*", "*)"}}),
@@ -610,7 +628,7 @@ func NewDefinedLanguages() *DefinedLanguages {
 			"Fish":                NewLanguage("Fish", []string{"#"}, [][]string{{"", ""}}),
 			"Frege":               NewLanguage("Frege", []string{"--"}, [][]string{{"{-", "-}"}}),
 			"F*":                  NewLanguage("F*", []string{"(*", "//"}, [][]string{{"(*", "*)"}}),
-			"F#":                  NewLanguage("F#", []string{"(*"}, [][]string{{"(*", "*)"}}).WithRawPrefixes("@", "@$"),
+			"F#":                  NewLanguage("F#", []string{"//"}, [][]string{{"(*", "*)"}}).WithRawPrefixes("@", "@$"),
 			"Lean":                NewLanguage("Lean", []string{"--"}, [][]string{{"/-", "-/"}}),
 			"Logtalk":             NewLanguage("Logtalk", []string{"%"}, [][]string{{"", ""}}),
 			"Lua":                 NewLanguage("Lua", []string{"--"}, [][]string{{"--[[", "]]"}}).WithQuotes(`"'`, ""),
@@ -644,7 +662,7 @@ func NewDefinedLanguages() *DefinedLanguages {
 			"Java":                NewLanguage("Java", []string{"//"}, [][]string{{"/*", "*/"}}),
 			"JSP":                 NewLanguage("JSP", []string{"//"}, [][]string{{"/*", "*/"}}).WithQuotes(`"'`, ""),
 			"JavaScript":          NewLanguage("JavaScript", []string{"//"}, [][]string{{"/*", "*/"}}).WithQuotes("\"'`", ""),
-			"Julia":               NewLanguage("Julia", []string{"#"}, [][]string{{"#:=", ":=#"}}),
+			"Julia":               NewLanguage("Julia", []string{"#"}, [][]string{{"#=", "=#"}}),
 			"Jupyter Notebook":    NewLanguage("Jupyter Notebook", []string{"#"}, [][]string{{"", ""}}),
 			"Just":                NewLanguage("Just", []string{"#"}, [][]string{{"", ""}}).WithRegexLineComments([]string{`^#[^!].*`}),
 			"JSON":                NewLanguage("JSON", []string{}, [][]string{{"", ""}}),
@@ -679,8 +697,8 @@ func NewDefinedLanguages() *DefinedLanguages {
 			"Ohm":                 NewLanguage("Ohm", []string{"//"}, [][]string{{"/*", "*/"}}),
 			"PDDL":                NewLanguage("PDDL", []string{";"}, [][]string{{"", ""}}),
 			"PHP":                 NewLanguage("PHP", []string{"#", "//"}, [][]string{{"/*", "*/"}}).WithQuotes("\"'`", ""),
-			"Pascal":              NewLanguage("Pascal", []string{"//"}, [][]string{{"{", ")"}}).WithQuotes("", `"'`),
-			"Perl":                NewLanguage("Perl", []string{"#"}, [][]string{{":=", ":=cut"}}).WithQuotes(`"'`, ""),
+			"Pascal":              NewLanguage("Pascal", []string{"//"}, [][]string{{"{", "}"}, {"(*", "*)"}}).WithQuotes("", `"'`).WithoutNesting(),
+			"Perl":                NewLanguage("Perl", []string{"#"}, [][]string{{"", ""}}).WithBlockLines(`^=[a-zA-Z]`, `^=cut\b`),
 			"Plain Text":          NewLanguage("Plain Text", []string{}, [][]string{{"", ""}}),
 			"Plan9 Shell":         NewLanguage("Plan9 Shell", []string{"#"}, [][]string{{"", ""}}),
 			"Pony":                NewLanguage("Pony", []string{"//"}, [][]string{{"/*", "*/"}}),
@@ -702,7 +720,7 @@ func NewDefinedLanguages() *DefinedLanguages {
 			"ReStructuredText":    NewLanguage("ReStructuredText", []string{}, [][]string{{"", ""}}),
 			"Ring":                NewLanguage("Ring", []string{"#", "//"}, [][]string{{"/*", "*/"}}).WithQuotes("", "\"'`"),
 			"Roc":                 NewLanguage("Roc", []string{"#"}, [][]string{{"", ""}}),
-			"Ruby":                NewLanguage("Ruby", []string{"#"}, [][]string{{":=begin", ":=end"}}).WithQuotes(`"'`, ""),
+			"Ruby":                NewLanguage("Ruby", []string{"#"}, [][]string{{"", ""}}).WithBlockLines(`^=begin(\s|$)`, `^=end(\s|$)`),
 			"Ruby HTML":           NewLanguage("Ruby HTML", []string{"<!--"}, [][]string{{"<!--", "-->"}}).WithQuotes("", ""),
 			"Rust":                NewLanguage("Rust", []string{"//", "///", "//!"}, [][]string{{"/*", "*/"}}).WithRawPrefixes("r", "r#", "r##"),
 			"Scala":               NewLanguage("Scala", []string{"//"}, [][]string{{"/*", "*/"}}),

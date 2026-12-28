@@ -280,6 +280,9 @@ func getAllFiles(paths []string, languages *DefinedLanguages, opts *ClocOptions)
 						definedLang.quotes = languages.Langs[targetExt].quotes
 						definedLang.rawQuotes = languages.Langs[targetExt].rawQuotes
 						definedLang.rawPrefixes = languages.Langs[targetExt].rawPrefixes
+						definedLang.blockBegin = languages.Langs[targetExt].blockBegin
+						definedLang.blockEnd = languages.Langs[targetExt].blockEnd
+						definedLang.isFlat = languages.Langs[targetExt].isFlat
 						result[targetExt] = definedLang
 					}
 					result[targetExt].Files = append(result[targetExt].Files, path)

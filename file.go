@@ -80,6 +80,7 @@ func AnalyzeReader(filename string, language *Language, file io.Reader, opts *Cl
 	}
 
 	var inComments [][2]string
+	inBlock := false // in a comment that consists of whole lines
 	reader := bufio.NewReader(file)
 
 scannerloop:
@@ -98,13 +99,24 @@ scannerloop:
 		line := strings.TrimSpace(lineOrg)
 
 		if len(line) == 0 {
-			onBlank(clocFile, opts, len(inComments) > 0, line, lineOrg)
+			onBlank(clocFile, opts, inBlock || len(inComments) > 0, line, lineOrg)
 			continue
 		}
 
 		// shebang line is 'code'
 		if isFirstLine && strings.HasPrefix(line, "#!") {
 			onCode(clocFile, opts, len(inComments) > 0, line, lineOrg)
+			continue
+		}
+
+		if inBlock {
+			inBlock = !language.blockEnd.MatchString(lineOrg)
+			onComment(clocFile, opts, inBlock, line, lineOrg)
+			continue
+		}
+		if language.blockBegin != nil && language.blockBegin.MatchString(lineOrg) {
+			inBlock = true
+			onComment(clocFile, opts, inBlock, line, lineOrg)
 			continue
 		}
 
@@ -179,7 +191,7 @@ scannerloop:
 
 			for _, ml := range language.multiLines {
 				begin, end := ml[0], ml[1]
-				if begin != "" && strings.HasPrefix(line[pos:], begin) && (begin != end || len(inComments) == 0) {
+				if begin != "" && strings.HasPrefix(line[pos:], begin) && (len(inComments) == 0 || begin != end && !language.isFlat) {
 					inComments = append(inComments, [2]string{begin, end})
 					pos += len(begin)
 					if !strings.HasPrefix(line[pos:], end) {
