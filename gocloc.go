@@ -1,5 +1,7 @@
 package gocloc
 
+import "bytes"
+
 // Processor is gocloc analyzing processor.
 type Processor struct {
 	langs *DefinedLanguages
@@ -25,43 +27,29 @@ func NewProcessor(langs *DefinedLanguages, options *ClocOptions) *Processor {
 // Analyze executes gocloc parsing for the directory of the paths argument and returns the result.
 func (p *Processor) Analyze(paths []string) (*Result, error) {
 	total := NewLanguage("TOTAL", []string{}, [][]string{{"", ""}})
-	languages, err := getAllFiles(paths, p.langs, p.opts)
+	clocFiles := make(map[string]*ClocFile)
+	maxPathLen := 0
+	languages, err := getAllFiles(paths, p.langs, p.opts, func(path string, language *Language, content []byte) {
+		var cf *ClocFile
+		if content != nil {
+			cf = AnalyzeReader(path, language, bytes.NewReader(content), p.opts)
+		} else {
+			cf = AnalyzeFile(path, language, p.opts)
+		}
+		cf.Lang = language.Name
+		clocFiles[path] = cf
+		maxPathLen = max(maxPathLen, len(path))
+
+		language.Code += cf.Code
+		language.Comments += cf.Comments
+		language.Blanks += cf.Blanks
+		total.Total++
+		total.Blanks += cf.Blanks
+		total.Comments += cf.Comments
+		total.Code += cf.Code
+	})
 	if err != nil {
 		return nil, err
-	}
-	maxPathLen := 0
-	num := 0
-	for _, lang := range languages {
-		num += len(lang.Files)
-		for _, file := range lang.Files {
-			l := len(file)
-			if maxPathLen < l {
-				maxPathLen = l
-			}
-		}
-	}
-	clocFiles := make(map[string]*ClocFile, num)
-
-	for _, language := range languages {
-		for _, file := range language.Files {
-			cf := AnalyzeFile(file, language, p.opts)
-			cf.Lang = language.Name
-
-			language.Code += cf.Code
-			language.Comments += cf.Comments
-			language.Blanks += cf.Blanks
-			clocFiles[file] = cf
-		}
-
-		files := int32(len(language.Files))
-		if len(language.Files) <= 0 {
-			continue
-		}
-
-		total.Total += files
-		total.Blanks += language.Blanks
-		total.Comments += language.Comments
-		total.Code += language.Code
 	}
 
 	return &Result{
