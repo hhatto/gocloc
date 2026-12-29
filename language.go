@@ -351,7 +351,8 @@ var Exts = map[string]string{
 
 var shebang2ext = map[string]string{
 	"gosh":    "scm",
-	"make":    "make",
+	"make":    "makefile",
+	"node":    "js",
 	"perl":    "pl",
 	"rc":      "plan9sh",
 	"python":  "py",
@@ -463,7 +464,10 @@ func getFileType(path string, opts *ClocOptions) (ext string, ok bool) {
 
 	shebangLang, ok := getFileTypeByShebang(path)
 	if ok {
-		return shebangLang, true
+		// an unknown interpreter must not hide the language of the extension
+		if _, ok := Exts[shebangLang]; ok {
+			return shebangLang, true
+		}
 	}
 
 	if len(ext) >= 2 {
