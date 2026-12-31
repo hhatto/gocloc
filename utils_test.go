@@ -2,8 +2,10 @@ package gocloc
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -113,6 +115,60 @@ func TestCheckMD5SumIgnore(t *testing.T) {
 	}
 	if !checkMD5Sum("./utils_test.go", fileCache) {
 		t.Errorf("invalid sequence")
+	}
+}
+
+func TestGetAllFilesJavaScriptAndTypeScriptModules(t *testing.T) {
+	tests := []struct {
+		name string
+		lang string
+	}{
+		{"a.mjs", "JavaScript"},
+		{"a.cjs", "JavaScript"},
+		{"a.mts", "TypeScript"},
+		{"a.cts", "TypeScript"},
+		{"a.d.mts", "TypeScript"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), tt.name)
+			if err := os.WriteFile(path, []byte("export {};\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			result, err := getAllFiles([]string{path}, NewDefinedLanguages(), NewClocOptions())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if lang, ok := result[tt.lang]; !ok || len(lang.Files) != 1 {
+				t.Errorf("invalid logic. want one %v file, got=%v", tt.lang, result)
+			}
+		})
+	}
+}
+
+func TestGetAllFilesSkipsMTSVideo(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "video.mts")
+	if err := os.WriteFile(path, []byte("\x00\x00\x00\x00G@\x00\x10\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := getAllFiles([]string{path}, NewDefinedLanguages(), NewClocOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result) != 0 {
+		t.Errorf("invalid logic. want no file, got=%v", result)
+	}
+}
+
+func TestLang2ExtsTypeScript(t *testing.T) {
+	exts := strings.Split(lang2exts("TypeScript"), ", ")
+	slices.Sort(exts)
+
+	if got, want := strings.Join(exts, ", "), "cts, mts, ts, tsx"; got != want {
+		t.Errorf("invalid logic. got=[%v] want=[%v]", got, want)
 	}
 }
 

@@ -218,6 +218,8 @@ var Exts = map[string]string{
 	"java":        "Java",
 	"jsp":         "JSP",
 	"js":          "JavaScript",
+	"mjs":         "JavaScript",
+	"cjs":         "JavaScript",
 	"jl":          "Julia",
 	"janet":       "Janet",
 	"json":        "JSON",
@@ -320,6 +322,8 @@ var Exts = map[string]string{
 	"toml":        "TOML",
 	"TypeScript":  "TypeScript",
 	"tsx":         "TypeScript",
+	"mts":         "TypeScript",
+	"cts":         "TypeScript",
 	"tf":          "HCL",
 	"um":          "Umka",
 	"mat":         "Unity-Prefab",
@@ -406,7 +410,7 @@ func getFileType(path string, opts *ClocOptions) (ext string, ok bool) {
 	base := filepath.Base(path)
 
 	switch ext {
-	case ".m", ".v", ".fs", ".r", ".ts":
+	case ".m", ".v", ".fs", ".r", ".ts", ".mts":
 		content, err := os.ReadFile(path)
 		if err != nil {
 			return "", false
@@ -522,7 +526,9 @@ func lang2exts(lang string) (exts string) {
 					ext = "fs"
 				}
 			case "TypeScript":
-				ext = "ts"
+				if ext == "TypeScript" {
+					ext = "ts"
+				}
 			case "Motoko":
 				ext = "mo"
 			}
