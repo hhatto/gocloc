@@ -643,3 +643,41 @@ js:
 		t.Errorf("invalid logic. lang=%v", clocFile.Lang)
 	}
 }
+
+func TestAnalyzeFile4Blood(t *testing.T) {
+	tmpfile := filepath.Join(t.TempDir(), "tmp.blood")
+
+	if err := os.WriteFile(tmpfile, []byte(`#!/usr/bin/env blood
+namespace greeter
+
+/// Say hello.
+pub fn greet(name: str) -> str {
+    // "/*" does not start a comment in Blood
+    "/* hello $name"
+}
+`),
+		0o600); err != nil {
+		t.Fatalf("os.WriteFile() error. err=[%v]", err)
+	}
+
+	clocOpts := NewClocOptions()
+	fileType, ok := getFileType(tmpfile, clocOpts)
+	if !ok || Exts[fileType] != "Blood" {
+		t.Fatalf("invalid logic. fileType=%v", fileType)
+	}
+	language := NewDefinedLanguages().Langs[Exts[fileType]]
+	clocFile := AnalyzeFile(tmpfile, language, clocOpts)
+
+	if clocFile.Blanks != 1 {
+		t.Errorf("invalid logic. blanks=%v", clocFile.Blanks)
+	}
+	if clocFile.Comments != 2 {
+		t.Errorf("invalid logic. comments=%v", clocFile.Comments)
+	}
+	if clocFile.Code != 5 {
+		t.Errorf("invalid logic. code=%v", clocFile.Code)
+	}
+	if clocFile.Lang != "Blood" {
+		t.Errorf("invalid logic. lang=%v", clocFile.Lang)
+	}
+}
